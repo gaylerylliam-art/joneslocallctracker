@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dubai LC Tracker</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Project navigation">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">LC</span>
+          <div>
+            <p class="eyebrow">Dubai, UAE</p>
+            <h1>Local LC Tracker</h1>
+          </div>
+        </div>
+
+        <nav class="project-list" id="projectList" aria-label="Projects"></nav>
+
+        <section class="quick-card">
+          <p class="eyebrow">Today</p>
+          <strong id="todayAmount">AED 0</strong>
+          <span>Open LC exposure</span>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div class="topbar-main">
+            <div>
+              <p class="eyebrow">Supplier trade finance</p>
+              <h2 id="pageTitle">All projects</h2>
+            </div>
+            <div class="topbar-actions">
+              <button class="ghost-button" id="exportBtn" type="button">Export Excel</button>
+              <button class="primary-action" id="addLcBtn" type="button">
+                <span aria-hidden="true">+</span>
+                Add LC
+              </button>
+            </div>
+          </div>
+          <div class="header-summary" id="headerSummary" aria-label="General LC summary"></div>
+        </header>
+
+        <section class="filters" aria-label="Filters">
+          <label class="search-box">
+            <span aria-hidden="true">Search</span>
+            <input id="searchInput" type="search" placeholder="Search LC, supplier, bank, PO..." />
+          </label>
+          <select id="statusFilter" aria-label="Filter by LC status">
+            <option value="all">All statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Submitted">Submitted</option>
+            <option value="Issued">Issued</option>
+            <option value="Amended">Amended</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </section>
+
+        <section class="metrics" id="metrics" aria-label="LC summary"></section>
+
+        <section class="content-grid">
+          <div class="lc-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Letters of credit</p>
+                <h3>Project LC register</h3>
+              </div>
+              <span id="lcCount" class="count-pill">0 records</span>
+            </div>
+            <div id="lcList" class="lc-list"></div>
+          </div>
+
+          <aside class="detail-panel" id="detailPanel" aria-live="polite"></aside>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="lcDialog">
+      <form method="dialog" class="dialog-card" id="lcForm">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">New transaction</p>
+            <h3 id="lcFormTitle">Add local LC</h3>
+          </div>
+          <button class="icon-button" value="cancel" type="submit" aria-label="Close">x</button>
+        </div>
+
+        <section class="upload-assistant">
+          <div>
+            <p class="eyebrow">AI document reader</p>
+            <strong>Upload LC document</strong>
+            <span>Reads text, CSV, JSON, or HTML files and prefills the LC form.</span>
+          </div>
+          <label class="file-drop">
+            <input id="lcUpload" type="file" accept=".txt,.csv,.json,.html,.htm,.pdf" />
+            Choose LC file
+          </label>
+          <div class="ai-result" id="aiResult">No document uploaded yet.</div>
+        </section>
+
+        <div class="form-grid">
+          <label>Project <input name="project" required placeholder="Palm District Villas" /></label>
+          <label>LC Number <input name="lcNumber" required placeholder="LC-DXB-2026-004" /></label>
+          <label>Supplier <input name="supplier" required placeholder="Supplier name" /></label>
+          <label>Bank <input name="bank" required placeholder="Emirates NBD" /></label>
+          <label>Amount (AED) <input name="amount" required type="number" min="0" step="1000" /></label>
+          <label>Status
+            <select name="status">
+              <option>Draft</option>
+              <option>Submitted</option>
+              <option>Issued</option>
+              <option>Amended</option>
+              <option>Closed</option>
+            </select>
+          </label>
+          <label>Payment status
+            <select name="paymentStatus">
+              <option>Pending</option>
+              <option>Partial</option>
+              <option>Paid</option>
+              <option>Overdue</option>
+            </select>
+          </label>
+          <label>Paid amount (AED) <input name="paidAmount" type="number" min="0" step="1000" value="0" /></label>
+          <label>LC invoice for payment
+            <input id="invoiceUpload" name="invoiceUpload" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.html,.htm" />
+          </label>
+          <label>Issue date <input name="issueDate" type="date" /></label>
+          <label>Expiry date <input name="expiryDate" type="date" /></label>
+        </div>
+
+        <div class="rule-note" id="paymentRuleMessage">
+          Upload an LC invoice whenever paid amount or payment status is updated.
+        </div>
+
+        <label>First PO reference <input name="poRef" required placeholder="PO-DXB-1108" /></label>
+        <label>First PO amount (AED) <input name="poAmount" required type="number" min="0" step="1000" /></label>
+
+        <div class="dialog-actions">
+          <button class="ghost-button" value="cancel" type="submit">Cancel</button>
+          <button class="primary-action" id="saveLcBtn" value="default" type="submit">Save LC</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
