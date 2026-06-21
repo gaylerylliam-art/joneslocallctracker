@@ -357,6 +357,8 @@ h3 {
 .detail-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -558,6 +560,34 @@ h3 {
   display: grid;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.invoice-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.invoice-summary > div {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.invoice-summary small {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.invoice-summary strong {
+  color: var(--ink);
+  font-size: 1.2rem;
 }
 
 .invoice-item {
@@ -827,6 +857,7 @@ dialog::backdrop {
   .form-grid,
   .detail-fields,
   .payment-strip,
+  .invoice-summary,
   .upload-assistant,
   .meta-grid {
     grid-template-columns: 1fr;

@@ -128,12 +128,23 @@
           <label>LC invoice for payment
             <input id="invoiceUpload" name="invoiceUpload" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.csv,.html,.htm" />
           </label>
+          <label>Invoice received date <input name="invoiceReceivedDate" type="date" /></label>
+          <label>Invoice accounts status
+            <select name="invoiceAccountsStatus">
+              <option>Under Review</option>
+              <option>Forwarded to Accounts</option>
+              <option>Approved for Payment</option>
+              <option>Returned to Supplier</option>
+            </select>
+          </label>
+          <label>Forwarded to accounts date <input name="invoiceForwardedDate" type="date" /></label>
+          <label>Review date <input name="invoiceReviewDate" type="date" /></label>
           <label>Issue date <input name="issueDate" type="date" /></label>
           <label>Expiry date <input name="expiryDate" type="date" /></label>
         </div>
 
         <div class="rule-note" id="paymentRuleMessage">
-          Upload an LC invoice whenever paid amount or payment status is updated.
+          Upload an LC invoice whenever paid amount or payment status is updated. Add the invoice received date and accounts status for the transaction log.
         </div>
 
         <label>First PO reference <input name="poRef" required placeholder="PO-DXB-1108" /></label>

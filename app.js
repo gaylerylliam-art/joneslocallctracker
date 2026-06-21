@@ -72,6 +72,7 @@ let records = normalizeRecords(JSON.parse(localStorage.getItem(storageKey) || "n
 let activeProject = "all";
 let activeLcId = records[0]?.id;
 let editingLcId = null;
+let dialogMode = "add";
 
 const projectList = document.querySelector("#projectList");
 const todayAmount = document.querySelector("#todayAmount");
@@ -109,7 +110,13 @@ function normalizeRecords(items) {
       ...record,
       paidAmount,
       paymentStatus: record.paymentStatus || fallbackStatus,
-      paymentUploads: record.paymentUploads || [],
+      paymentUploads: (record.paymentUploads || []).map((upload) => ({
+        accountsStatus: "Under Review",
+        receivedDate: upload.at?.slice(0, 10) || "",
+        forwardedDate: "",
+        reviewDate: "",
+        ...upload
+      })),
       lastUpdated: record.lastUpdated || record.issueDate || new Date().toISOString(),
       history: record.history || [
         {
@@ -175,6 +182,26 @@ function purchaseItems(record) {
   return (record.pos || [])
     .map((po) => po.description || po.ref)
     .filter(Boolean);
+}
+
+function invoiceStatusSummary(record) {
+  const initial = {
+    total: 0,
+    underReview: 0,
+    forwarded: 0,
+    approved: 0,
+    returned: 0
+  };
+
+  return (record.paymentUploads || []).reduce((summary, upload) => {
+    const status = upload.accountsStatus || "Under Review";
+    summary.total += 1;
+    if (status === "Forwarded to Accounts") summary.forwarded += 1;
+    else if (status === "Approved for Payment") summary.approved += 1;
+    else if (status === "Returned to Supplier") summary.returned += 1;
+    else summary.underReview += 1;
+    return summary;
+  }, initial);
 }
 
 function getProjects() {
@@ -356,6 +383,8 @@ function renderDetails(currentRecords) {
       <div class="detail-actions">
         ${statusPill(record.status)}
         <button class="ghost-button edit-lc-btn" type="button" data-id="${escapeHtml(record.id)}">Edit LC</button>
+        <button class="ghost-button amendment-lc-btn" type="button" data-id="${escapeHtml(record.id)}">Make Amendment</button>
+        <button class="primary-action payment-lc-btn" type="button" data-id="${escapeHtml(record.id)}">Update Payment</button>
       </div>
     </div>
     <p>${escapeHtml(record.supplier)} backed by ${escapeHtml(record.bank)}</p>
@@ -382,6 +411,7 @@ function renderDetails(currentRecords) {
       </div>
     </div>
     <div class="invoice-list">
+      ${renderInvoiceSummary(record)}
       ${renderPaymentUploads(record)}
     </div>
 
@@ -420,7 +450,11 @@ function renderDetails(currentRecords) {
   `;
 
   const editButton = detailPanel.querySelector(".edit-lc-btn");
+  const amendmentButton = detailPanel.querySelector(".amendment-lc-btn");
+  const paymentButton = detailPanel.querySelector(".payment-lc-btn");
   editButton?.addEventListener("click", () => openEditDialog(record.id));
+  amendmentButton?.addEventListener("click", () => openAmendmentDialog(record.id));
+  paymentButton?.addEventListener("click", () => openPaymentDialog(record.id));
 }
 
 function detailField(label, value) {
@@ -460,12 +494,28 @@ function renderPaymentUploads(record) {
         <div>
           <strong>${escapeHtml(upload.fileName)}</strong>
           <span>${escapeHtml(upload.paymentStatus)} payment, ${escapeHtml(formatMoney(upload.paidAmount))} paid</span>
+          <span>${escapeHtml(upload.accountsStatus || "Under Review")}</span>
+          <span>Received: ${escapeHtml(readableDate(upload.receivedDate))}</span>
+          <span>Forwarded: ${escapeHtml(readableDate(upload.forwardedDate))}</span>
+          <span>Review: ${escapeHtml(readableDate(upload.reviewDate))}</span>
           <time>${escapeHtml(readableDateTime(upload.at))}</time>
         </div>
         <a class="invoice-link" href="${escapeHtml(upload.dataUrl)}" target="_blank" rel="noopener" download="${escapeHtml(upload.fileName)}">View invoice</a>
       </article>
     `)
     .join("");
+}
+
+function renderInvoiceSummary(record) {
+  const summary = invoiceStatusSummary(record);
+  return `
+    <div class="invoice-summary">
+      <div><small>Total invoices</small><strong>${summary.total}</strong></div>
+      <div><small>Under review</small><strong>${summary.underReview}</strong></div>
+      <div><small>Forwarded</small><strong>${summary.forwarded}</strong></div>
+      <div><small>Approved</small><strong>${summary.approved}</strong></div>
+    </div>
+  `;
 }
 
 function renderHistory(record) {
@@ -548,6 +598,7 @@ function setPaymentRuleMessage(message, tone = "info") {
 }
 
 function paymentChanged(existingRecord, nextRecord) {
+  if (dialogMode === "payment") return true;
   if (!existingRecord) return Number(nextRecord.paidAmount || 0) > 0 || nextRecord.paymentStatus !== "Pending";
   return (
     Number(existingRecord.paidAmount || 0) !== Number(nextRecord.paidAmount || 0) ||
@@ -566,29 +617,18 @@ function readFileAsDataUrl(file) {
 
 function openAddDialog() {
   editingLcId = null;
+  dialogMode = "add";
   lcForm.reset();
   lcFormTitle.textContent = "Add local LC";
   saveLcBtn.textContent = "Save LC";
   aiResult.textContent = "No document uploaded yet.";
-  setPaymentRuleMessage("Upload an LC invoice whenever paid amount or payment status is updated.");
+  setPaymentRuleMessage("Upload an LC invoice whenever paid amount or payment status is updated. Add invoice dates and accounts status for the transaction log.");
   lcUpload.value = "";
   invoiceUpload.value = "";
   lcDialog.showModal();
 }
 
-function openEditDialog(id) {
-  const record = records.find((item) => item.id === id);
-  if (!record) return;
-
-  editingLcId = id;
-  lcForm.reset();
-  lcFormTitle.textContent = `Edit ${record.lcNumber}`;
-  saveLcBtn.textContent = "Update LC";
-  aiResult.textContent = "Upload a revised LC document to refresh the fields, or edit manually.";
-  setPaymentRuleMessage("If you update the payment, attach the LC invoice before saving.");
-  lcUpload.value = "";
-  invoiceUpload.value = "";
-
+function fillDialogFromRecord(record) {
   const firstPo = record.pos[0] || {};
   setFormValue("project", record.project);
   setFormValue("lcNumber", record.lcNumber);
@@ -602,7 +642,40 @@ function openEditDialog(id) {
   setFormValue("expiryDate", record.expiryDate);
   setFormValue("poRef", firstPo.ref);
   setFormValue("poAmount", firstPo.amount);
+  setFormValue("invoiceReceivedDate", new Date().toISOString().slice(0, 10));
+  setFormValue("invoiceAccountsStatus", "Under Review");
+  setFormValue("invoiceForwardedDate", "");
+  setFormValue("invoiceReviewDate", new Date().toISOString().slice(0, 10));
+}
+
+function openEditDialog(id, mode = "edit") {
+  const record = records.find((item) => item.id === id);
+  if (!record) return;
+
+  editingLcId = id;
+  dialogMode = mode;
+  lcForm.reset();
+  lcFormTitle.textContent = mode === "payment" ? `Update payment - ${record.lcNumber}` : mode === "amendment" ? `Make amendment - ${record.lcNumber}` : `Edit ${record.lcNumber}`;
+  saveLcBtn.textContent = mode === "payment" ? "Save Payment" : mode === "amendment" ? "Save Amendment" : "Update LC";
+  aiResult.textContent = mode === "amendment" ? "Upload amended LC document to refresh fields, or edit manually." : "Upload a revised LC document to refresh the fields, or edit manually.";
+  setPaymentRuleMessage(mode === "payment" ? "Payment updates require an LC invoice, received date, and accounts status." : "If you update the payment, attach the LC invoice before saving.");
+  lcUpload.value = "";
+  invoiceUpload.value = "";
+  fillDialogFromRecord(record);
+
+  if (mode === "amendment") {
+    setFormValue("status", "Amended");
+  }
+
   lcDialog.showModal();
+}
+
+function openAmendmentDialog(id) {
+  openEditDialog(id, "amendment");
+}
+
+function openPaymentDialog(id) {
+  openEditDialog(id, "payment");
 }
 
 function buildRecordFromForm(existingRecord) {
@@ -783,6 +856,10 @@ function buildExportRows(currentRecords) {
     "Pending Balance AED",
     "Invoice Uploads",
     "Latest Invoice",
+    "Latest Invoice Accounts Status",
+    "Latest Invoice Received Date",
+    "Latest Invoice Forwarded Date",
+    "Latest Invoice Review Date",
     "Last Updated",
     "Issue Date",
     "Expiry Date",
@@ -809,6 +886,10 @@ function buildExportRows(currentRecords) {
         pendingBalance(record),
         (record.paymentUploads || []).length,
         record.paymentUploads?.[0]?.fileName || "",
+        record.paymentUploads?.[0]?.accountsStatus || "",
+        record.paymentUploads?.[0]?.receivedDate || "",
+        record.paymentUploads?.[0]?.forwardedDate || "",
+        record.paymentUploads?.[0]?.reviewDate || "",
         record.lastUpdated,
         record.issueDate,
         record.expiryDate,
@@ -864,6 +945,7 @@ lcForm.addEventListener("submit", async (event) => {
 
   const existingRecord = records.find((item) => item.id === editingLcId);
   const nextRecord = buildRecordFromForm(existingRecord);
+  const data = new FormData(lcForm);
   const invoiceFile = invoiceUpload.files?.[0];
   const needsInvoice = paymentChanged(existingRecord, nextRecord);
 
@@ -882,7 +964,11 @@ lcForm.addEventListener("submit", async (event) => {
       size: invoiceFile.size,
       dataUrl,
       paidAmount: nextRecord.paidAmount,
-      paymentStatus: nextRecord.paymentStatus
+      paymentStatus: nextRecord.paymentStatus,
+      accountsStatus: data.get("invoiceAccountsStatus") || "Under Review",
+      receivedDate: data.get("invoiceReceivedDate") || new Date().toISOString().slice(0, 10),
+      forwardedDate: data.get("invoiceForwardedDate") || "",
+      reviewDate: data.get("invoiceReviewDate") || ""
     };
 
     recordForSave = {
@@ -895,7 +981,13 @@ lcForm.addEventListener("submit", async (event) => {
   if (invoiceFile) {
     changes.unshift(`LC invoice uploaded: ${invoiceFile.name}.`);
   }
-  const title = existingRecord ? "LC record updated" : "LC record created";
+  const title = existingRecord
+    ? dialogMode === "payment"
+      ? "Payment transaction updated"
+      : dialogMode === "amendment"
+        ? "LC amendment recorded"
+        : "LC record updated"
+    : "LC record created";
   const detail = changes.length ? changes.join(" ") : "Saved without field changes.";
   const recordWithHistory = addHistory(recordForSave, title, detail);
 
